@@ -20,7 +20,7 @@ SECRET_KEY = os.environ.get("SECRET_KEY")
 if not SECRET_KEY:
     raise RuntimeError("Environment SECRET_KEY variable not set.")
 
-ALGORITHM = os.environ.get("ALGORITHM")
+ALGORITHM = os.environ.get("ALGORITHM", "HS256")
 
 
 class Auth:
@@ -91,6 +91,31 @@ class Auth:
         if user is None:
             raise credentials_exception
         return user
+    
+    def create_email_token(self, data: dict):
+        to_encode = data.copy()
+        now = datetime.now(timezone.utc)
+        expire = now + timedelta(hours=24)
+        to_encode.update({"iat": now, "exp": expire, "scope": "email_token"})
+        token = jwt.encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)
+        return token
 
+    async def get_email_from_token(self, token: str):
+        try:
+            payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
+        except JWTError as e:
+            print(e)
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail="Invalid token for email verification",
+            )
+
+        if payload.get("scope") != "email_token" or not payload.get("sub"):
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail="Invalid token for email verification",
+            )
+
+        return payload["sub"]
 
 auth_service = Auth()
