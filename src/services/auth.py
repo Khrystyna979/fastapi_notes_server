@@ -1,7 +1,9 @@
 import os
-
+import logging
+import redis.asyncio as redis
+from redis.exceptions import RedisError
 from typing import Optional
-
+from src.schemas import UserDb
 from dotenv import load_dotenv
 from jose import JWTError, jwt
 from fastapi import HTTPException, status, Depends
@@ -22,11 +24,19 @@ if not SECRET_KEY:
 
 ALGORITHM = os.environ.get("ALGORITHM", "HS256")
 
+logger = logging.getLogger(__name__)
+
+USER_CACHE_TTL = 900
 
 class Auth:
 
     pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
     oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/auth/login")
+    r = redis.Redis(host="localhost", port=6379, db=0, decode_responses=True)
+    
+    @staticmethod
+    def _user_key(email: str) -> str:
+        return f"user:{email}"
     
     def verify_password(self, plain_password, hashed_password):
         return self.pwd_context.verify(plain_password, hashed_password)
@@ -68,7 +78,14 @@ class Auth:
         except JWTError:
             raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail='Could not validate credentials')
 
-    async def get_current_user(self, token: str = Depends(oauth2_scheme), db: Session = Depends(get_db)):
+    async def invalidate_user_cache(self, email: str) -> None:
+        try:
+            await self.r.delete(self._user_key(email))
+        except RedisError as err:
+            logger.warning("Redis unavailable on delete: %s", err)
+    
+    async def get_current_user(self, token: str = Depends(oauth2_scheme),
+                               db: Session = Depends(get_db)):
         credentials_exception = HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Could not validate credentials",
@@ -76,21 +93,38 @@ class Auth:
         )
 
         try:
-            # Decode JWT
             payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
-            if payload['scope'] == 'access_token':
-                email = payload["sub"]
-                if email is None:
-                    raise credentials_exception
-            else:
+            if payload.get("scope") != "access_token":
                 raise credentials_exception
-        except JWTError as e:
+            email = payload.get("sub")
+            if email is None:
+                raise credentials_exception
+        except JWTError:
             raise credentials_exception
+
+        key = self._user_key(email)
+
+        try:
+            cached = await self.r.get(key)
+        except RedisError as err:
+            logger.warning("Redis unavailable on get: %s", err)
+            cached = None
+
+        if cached is not None:
+            return UserDb.model_validate_json(cached)
 
         user = await repository_users.get_user_by_email(email, db)
         if user is None:
             raise credentials_exception
-        return user
+
+        user_data = UserDb.model_validate(user)
+
+        try:
+            await self.r.set(key, user_data.model_dump_json(), ex=USER_CACHE_TTL)
+        except RedisError as err:
+            logger.warning("Redis unavailable on set: %s", err)
+
+        return user_data
     
     def create_email_token(self, data: dict):
         to_encode = data.copy()
