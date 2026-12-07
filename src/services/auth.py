@@ -14,15 +14,16 @@ from sqlalchemy.orm import Session
 
 from src.database.db import get_db
 from src.repository import users as repository_users
+from src.conf.config import settings
 
 load_dotenv()
 
-SECRET_KEY = os.environ.get("SECRET_KEY")
+SECRET_KEY = settings.secret_key
 
 if not SECRET_KEY:
     raise RuntimeError("Environment SECRET_KEY variable not set.")
 
-ALGORITHM = os.environ.get("ALGORITHM", "HS256")
+ALGORITHM = settings.algorithm
 
 logger = logging.getLogger(__name__)
 
@@ -32,7 +33,7 @@ class Auth:
 
     pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
     oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/auth/login")
-    r = redis.Redis(host="localhost", port=6379, db=0, decode_responses=True)
+    r = redis.Redis(host=settings.redis_host, port=settings.redis_port, db=0, decode_responses=True)
     
     @staticmethod
     def _user_key(email: str) -> str:

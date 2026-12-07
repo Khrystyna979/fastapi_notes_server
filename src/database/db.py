@@ -1,15 +1,6 @@
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
-from pydantic_settings import BaseSettings
-
-class Settings(BaseSettings):
-    database_url: str
-    
-    class Config:
-        env_file = '.env'
-        extra = 'allow'
-
-settings = Settings()
+from src.conf.config import settings
 
 engine = create_engine(url=settings.database_url)
 

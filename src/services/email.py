@@ -5,23 +5,16 @@ from fastapi_mail import FastMail, MessageSchema, ConnectionConfig, MessageType
 from fastapi_mail.errors import ConnectionErrors
 from pydantic import EmailStr
 from src.services.auth import auth_service
+from src.conf.config import settings
 
 load_dotenv()
 
-mail_username = os.getenv('MAIL_USERNAME')
-mail_password = os.getenv('MAIL_PASSWORD')
-
-if not mail_username:
-    raise RuntimeError('Missing MAIL_USERNAME in environment.')
-if not mail_password:
-    raise RuntimeError('Missing MAIL_PASSWORD in environment.')
-
 conf = ConnectionConfig(
-    MAIL_USERNAME=mail_username,
-    MAIL_PASSWORD=mail_password,
-    MAIL_FROM=mail_username,
-    MAIL_PORT=465,
-    MAIL_SERVER="smtp.meta.ua",
+    MAIL_USERNAME=settings.mail_username,
+    MAIL_PASSWORD=settings.mail_password,
+    MAIL_FROM=settings.mail_from,
+    MAIL_PORT=settings.mail_port,
+    MAIL_SERVER=settings.mail_server,
     MAIL_FROM_NAME="Desired Name",
     MAIL_STARTTLS=False,
     MAIL_SSL_TLS=True,
