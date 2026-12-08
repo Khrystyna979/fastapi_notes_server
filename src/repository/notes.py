@@ -15,7 +15,7 @@ async def get_note(note_id: int, user: User, db: Session) -> Note:
 
 async def create_note(body: NoteModel, user: User, db: Session) -> Note:
     tags = db.query(Tag).filter(and_(Tag.id.in_(body.tags), Tag.user_id == user.id)).all()
-    note = Note(title=body.title, description=body.description, tags=tags, user=user)
+    note = Note(title=body.title, description=body.description, tags=tags, user_id=user.id)
     db.add(note)
     db.commit()
     db.refresh(note)
