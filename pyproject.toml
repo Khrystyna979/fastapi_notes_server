@@ -21,7 +21,8 @@ dependencies = [
     "fastapi-mail (>=1.6.8,<2.0.0)",
     "email-validator (>=2.4.0,<3.0.0)",
     "redis (>=8.2.0,<9.0.0)",
-    "fastapi-limiter (>=0.2.0,<0.3.0)"
+    "fastapi-limiter (>=0.2.0,<0.3.0)",
+    "cloudinary (>=1.47.0,<2.0.0)"
 ]
 
 
